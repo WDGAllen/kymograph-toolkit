@@ -16,7 +16,7 @@ For each kymograph, manually trace events in ROI Manager
   │    └─ *_detailed_traces.csv → scripts/threshold_motile_rate_velocity.py
   └─ intensity workflow: macros/AnalyzeKymographs_Intensity.ijm
        └─ *_detailed_intensity_traces.csv → scripts/land_vel_dwell_intensity.py
-            └─ optional survival cohort preparation/filtering:
+            └─ optional within-endpoint filtered threshold analysis:
                  scripts/threshold_intensity_length_motile_rate_velocity_within.py
 ```
 
@@ -40,22 +40,12 @@ This route does not require fluorescence-intensity measurements.
 
 The intensity macro measures each trace within a polygonal corridor at line widths 1, 2, 3 and 5. It extends the traced segment by the selected width at both ends and reports maximum and mean raw pixel intensity. These values depend on image acquisition and are not calibrated fluorescence units.
 
-### C. Kaplan–Meier / right-censoring: what the supplied script does and does not do
-
-Kymograph traces can be incomplete because observation begins or ends while a motor is already moving. For **run-duration survival** (or another time-to-event outcome), an event that is still ongoing at the movie boundary is right-censored: its observed time is the duration from the observed start to the last observable frame, and its event indicator is 0. A run with a clearly observed release has its observed duration and event indicator 1. Runs that bind after the movie begins are left-truncated for a landing-to-release question; decide whether that cohort is eligible before analysis. Do not count a trace that merely enters from a spatial edge as a newly observed binding.
-
-The Prism input should therefore contain one row per eligible run and at least: group, observed duration, and release/event indicator (1 = release observed; 0 = right-censored at movie end). In Prism's survival table, enter censored observations as censored at their observed follow-up time according to Prism's event/censor convention. Confirm the selected convention in Prism before pasting data. Kaplan–Meier estimates the probability that a run has not yet released by time *t* while retaining censored runs in the risk set until their censoring time.
-
-**The included `threshold_intensity_length_motile_rate_velocity_within.py` is not a Kaplan–Meier formatter.** It filters to `Binds_Within == 1` **and** `Releases_Within == 1` before applying the intensity and length thresholds. Its output is a complete-run cohort for thresholded motility summaries; it deliberately excludes boundary-incomplete runs, so it cannot itself supply right-censored observations. The macro's `Time_s` is trace duration, not necessarily time-to-release from initial binding. Use `Y_Start`, `Y_End`, `Time_s`, and both boundary flags in the detailed CSV/ROI traces to make a separate survival table, and define the scientific time origin and eligible cohort before assigning censor labels. Do not label every `Releases_Within == 0` record censored automatically: the flag can reflect a spatial endpoint or another image edge, and the event/time origin must be checked against the movie and trace.
-
-The notes mention a 2-pixel edge margin. The supplied macros' boundary flags currently use an edge-touching test (coordinates at the outermost pixel), not a 2-pixel margin. If a 2-pixel rule is required, update and validate that rule before generating boundary flags. The flags describe trace endpoints within the kymograph image; they do not constitute survival status by themselves.
-
 ## Files
 
 ### Fiji/ImageJ macros
 
 - `macros/GenerateKymographs.ijm` — Reslices each MT ROI into a kymograph; renames MT ROIs sequentially; saves TIFFs, the ROI set, and an MT-length CSV.
-- `macros/AnalyzeKymographs.ijm` — Exports trace coordinates, signed displacement, duration, within-image endpoint flags, and a kymograph-wide direction consensus.
+- `macros/AnalyzeKymographs.ijm` — Exports trace coordinates, signed displacement, duration, endpoint inclusion columns, and a kymograph-wide direction consensus.
 - `macros/AnalyzeKymographs_Intensity.ijm` — Exports the same geometry plus mean and maximum trace-corridor intensity at widths 1/2/3/5. (Macro `[Q]` from the notes.)
 
 ### Python scripts
@@ -63,8 +53,8 @@ The notes mention a 2-pixel edge margin. The supplied macros' boundary flags cur
 All Python scripts expect CSVs exported by the corresponding Fiji macro. Install `numpy` and `pandas` in the Python environment used to run them.
 
 - `scripts/threshold_motile_rate_velocity.py` (source filename `_threshold_motile-rate_velocity_v3.py`) — Aggregates geometry-only traces and applies a polarity-corrected signed displacement threshold; accepts one or multiple input/concentration groups.
-- `scripts/land_vel_dwell_intensity.py` (source filename `_land-vel-dwell_v5_intensity.py`) — Aggregates intensity-trace CSVs into landing/event, velocity, dwell, and event-detail outputs. Within-image flags are used by relevant summaries.
-- `scripts/threshold_intensity_length_motile_rate_velocity_within.py` — Keeps only traces with both endpoints within the kymograph, then applies maximum-intensity-lw3 and signed-displacement thresholds. Writes events, kymograph summaries and velocity tables. Despite the word “within,” it does not export KM censor indicators.
+- `scripts/land_vel_dwell_intensity.py` (source filename `_land-vel-dwell_v5_intensity.py`) — Aggregates intensity-trace CSVs into landing/event, velocity, dwell, and event-detail outputs. Uses the endpoint inclusion columns in relevant summaries.
+- `scripts/threshold_intensity_length_motile_rate_velocity_within.py` — Keeps only traces with both endpoints within the kymograph, then applies maximum-intensity-lw3 and signed-displacement thresholds. Writes events, kymograph summaries and velocity tables.
 
 ## Running the Python scripts
 
