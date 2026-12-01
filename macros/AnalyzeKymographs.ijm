@@ -17,7 +17,8 @@ macro "Analyze_Kymograph_Traces_Polarity_Streamlined [W]" {
         total_kymo_displacement_px += x_end-x_start;
     }
     roiManager("deselect");
-    consensus_positive = total_kymo_displacement_px >= 0 ? 1 : 0;
+    consensus_positive = 0;
+    if (total_kymo_displacement_px >= 0) consensus_positive = 1;
     run("Clear Results");
     for (index=0; index<nRoiCount; index++) {
         roiManager("select", index); run_id_str=String.pad(index+1, 3); roiManager("rename", run_id_str);
